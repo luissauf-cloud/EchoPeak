@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lector · Narrador de Documentos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js"></script>
+<style>
+  :root{
+    --bg:#f4efe6;        /* papel cálido */
+    --ink:#1c1a17;       /* tinta */
+    --ink-soft:#5c564d;
+    --card:#fffdf8;
+    --line:#e3dbcb;
+    --brand:#b5502a;     /* terracota tostado */
+    --brand-deep:#8f3c1e;
+    --sage:#3f5c50;      /* verde apagado */
+    --gold:#c98a2b;
+    --shadow:0 20px 50px rgba(40,30,20,0.14);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Inter",system-ui,sans-serif;
+    background:var(--bg); color:var(--ink); line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px; margin:0 auto; padding:0 20px 60px}
+
+  /* ---------- HERO ---------- */
+  .hero{
+    position:relative; border-radius:0 0 28px 28px; overflow:hidden;
+    min-height:340px; display:flex; align-items:flex-end;
+    margin-bottom:-70px;
+    background:linear-gradient(180deg, rgba(28,26,23,0.15), rgba(28,26,23,0.72)),
+      url("https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?auto=format&fit=crop&w=1600&q=80") center/cover;
+    box-shadow:var(--shadow);
+  }
+  .hero-inner{padding:36px 40px 90px; color:#fdfaf3; max-width:640px}
+  .eyebrow{
+    font-size:0.72rem; letter-spacing:0.22em; text-transform:uppercase;
+    font-weight:600; opacity:0.9; margin-bottom:12px;
+    display:inline-flex; align-items:center; gap:8px;
+  }
+  .eyebrow::before{content:""; width:26px; height:1.5px; background:var(--gold)}
+  .hero h1{
+    font-family:"Fraunces",serif; font-weight:900; font-size:clamp(2.1rem,5vw,3.2rem);
+    line-height:1.02; letter-spacing:-0.02em; margin-bottom:14px;
+  }
+  .hero h1 em{font-style:italic; color:#f2c98a}
+  .hero p{font-size:1rem; opacity:0.92; max-width:480px}
+
+  /* ---------- LAYOUT ---------- */
+  .layout{display:grid; grid-template-columns:1fr; gap:22px; position:relative; z-index:2}
+  @media(min-width:860px){ .layout{grid-template-columns:1.6fr 1fr} }
+
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:20px;
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .card-body{padding:26px 26px 28px}
+  .step{
+    display:flex; align-items:center; gap:12px; margin-bottom:20px;
+  }
+  .step .n{
+    font-family:"Fraunces",serif; font-weight:900; font-size:1.1rem;
+    width:34px; height:34px; border-radius:50%; flex:none;
+    display:grid; place-items:center; color:#fff; background:var(--brand);
+  }
+  .step h2{font-size:1.05rem; font-weight:700; letter-spacing:-0.01em}
+  .step small{display:block; color:var(--ink-soft); font-weight:400; font-size:0.82rem}
+
+  label{display:block; font-size:0.74rem; text-transform:uppercase; letter-spacing:0.09em;
+    color:var(--ink-soft); margin-bottom:7px; font-weight:600}
+
+  /* Dropzone con textura */
+  .drop{
+    position:relative; border:2px dashed var(--line); border-radius:14px;
+    padding:26px 20px; text-align:center; cursor:pointer; transition:.25s;
+    background:linear-gradient(#fffdf8,#fbf6ec); overflow:hidden; margin-bottom:18px;
+  }
+  .drop::after{
+    content:""; position:absolute; inset:0; opacity:0.05; pointer-events:none;
+    background:url("https://images.unsplash.com/photo-1457369804613-52c61a468e7d?auto=format&fit=crop&w=800&q=60") center/cover;
+  }
+  .drop:hover,.drop.over{border-color:var(--brand); background:linear-gradient(#fffaf2,#fbeede)}
+  .drop .ic{
+    width:52px; height:52px; margin:0 auto 10px; border-radius:14px;
+    display:grid; place-items:center; font-size:1.5rem;
+    background:rgba(181,80,42,0.1); color:var(--brand); position:relative; z-index:1;
+  }
+  .drop .dz-main{font-weight:600; position:relative; z-index:1}
+  .drop small{color:var(--ink-soft); position:relative; z-index:1}
+
+  .status{font-size:0.82rem; color:var(--sage); min-height:1.2em; margin-bottom:14px; font-weight:500}
+  textarea{
+    width:100%; min-height:150px; padding:14px; border-radius:12px; resize:vertical;
+    border:1px solid var(--line); background:#fffdfa; color:var(--ink);
+    font-family:"Inter",sans-serif; font-size:0.96rem; line-height:1.6;
+  }
+  textarea:focus{outline:none; border-color:var(--brand)}
+
+  .row{display:flex; gap:16px; flex-wrap:wrap; margin-top:18px}
+  .col{flex:1; min-width:170px}
+  select,input[type=range]{
+    width:100%; padding:11px 12px; border-radius:10px;
+    border:1px solid var(--line); background:#fffdfa; color:var(--ink);
+    font-family:"Inter",sans-serif; font-size:0.9rem;
+  }
+  select:focus{outline:none; border-color:var(--brand)}
+  .hint{font-size:0.72rem; color:var(--ink-soft); margin-top:6px; min-height:1em}
+  .slider-val{float:right; color:var(--brand); font-weight:700}
+
+  .buttons{display:flex; gap:12px; flex-wrap:wrap; margin-top:22px}
+  button{
+    flex:1; min-width:120px; padding:14px 16px; border:none; border-radius:12px;
+    font-family:"Inter",sans-serif; font-size:0.95rem; font-weight:650; cursor:pointer;
+    transition:transform .08s, filter .2s, background .2s;
+  }
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.4; cursor:not-allowed}
+  .play{background:var(--brand); color:#fff}
+  .play:hover:not(:disabled){background:var(--brand-deep)}
+  .ghost{background:transparent; color:var(--ink); border:1px solid var(--line)}
+  .ghost:hover:not(:disabled){border-color:var(--brand); color:var(--brand)}
+
+  /* Panel lateral: idiomas destacados con imagen */
+  .side .card-body{padding:0}
+  .side-hero{
+    height:150px; position:relative; overflow:hidden;
+    display:flex; align-items:flex-end;
+    background:linear-gradient(180deg,rgba(63,92,80,0.15),rgba(28,26,23,0.7)),
+      url("https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=800&q=80") center/cover;
+  }
+  .side-hero h3{
+    color:#fff; font-family:"Fraunces",serif; font-weight:600; font-size:1.15rem;
+    padding:16px 22px;
+  }
+  .lang-list{padding:16px 22px 22px}
+  .lang{display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid var(--line)}
+  .lang:last-child{border-bottom:none}
+  .lang .flag{font-size:1.35rem; width:30px; text-align:center}
+  .lang .info b{font-size:0.92rem}
+  .lang .info span{display:block; font-size:0.76rem; color:var(--ink-soft)}
+  .now-playing{
+    margin:0 22px 22px; padding:14px 16px; border-radius:12px;
+    background:linear-gradient(135deg,#fbeede,#f6e2c8); border:1px solid #ecd9b8;
+    display:flex; align-items:center; gap:12px; font-size:0.85rem; color:var(--brand-deep);
+  }
+  .eq{display:flex; gap:3px; align-items:flex-end; height:20px}
+  .eq i{width:3px; background:var(--brand); border-radius:2px; height:6px; animation:none}
+  .eq.on i{animation:bounce 0.9s infinite ease-in-out}
+  .eq i:nth-child(2){animation-delay:.15s} .eq i:nth-child(3){animation-delay:.3s}
+  .eq i:nth-child(4){animation-delay:.45s}
+  @keyframes bounce{0%,100%{height:6px}50%{height:20px}}
+
+  footer{text-align:center; color:var(--ink-soft); font-size:0.78rem; margin-top:36px; line-height:1.6}
+  @media (prefers-reduced-motion: reduce){ .eq i{animation:none!important} }
+</style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <span class="eyebrow">Texto a voz · sin conexión a la nube</span>
+      <h1>Escucha tus documentos en <em>cualquier idioma</em></h1>
+      <p>Sube un PDF, Word o texto y déjalo hablar con el acento que prefieras. Todo ocurre en tu navegador.</p>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <div class="layout">
+      <!-- Principal -->
+      <main class="card">
+        <div class="card-body">
+          <div class="step">
+            <span class="n">1</span>
+            <div><h2>Tu documento<small>PDF · Word · TXT, o escribe directamente</small></h2></div>
+          </div>
+
+          <div class="drop" id="drop">
+            <div class="ic">📄</div>
+            <div class="dz-main">Arrastra un archivo o haz clic para subir</div>
+            <small>Formatos: PDF, Word (.docx) y TXT</small>
+            <input type="file" id="file" accept=".pdf,.docx,.txt" hidden>
+          </div>
+          <div class="status" id="status"></div>
+
+          <label for="txt">Texto a narrar</label>
+          <textarea id="txt" placeholder="El texto extraído aparecerá aquí, o escribe directamente...">Hello, this is a text-to-speech demonstration. Choose the language and accent, then press play.</textarea>
+
+          <div class="step" style="margin-top:28px">
+            <span class="n">2</span>
+            <div><h2>Voz y ajustes<small>El texto se lee en el idioma que elijas</small></h2></div>
+          </div>
+
+          <div class="row" style="margin-top:0">
+            <div class="col">
+              <label for="accent">Idioma / acento</label>
+              <select id="accent">
+                <optgroup label="Inglés">
+                  <option value="en-US">🇺🇸 Inglés (EE. UU.)</option>
+                  <option value="en-GB">🇬🇧 Inglés (Reino Unido)</option>
+                  <option value="en-AU">🇦🇺 Inglés (Australia)</option>
+                  <option value="en-ZA">🇿🇦 Inglés (Sudáfrica)</option>
+                  <option value="en-IN">🇮🇳 Inglés (India)</option>
+                </optgroup>
+                <optgroup label="Español">
+                  <option value="es-ES">🇪🇸 Español (España)</option>
+                  <option value="es-MX">🇲🇽 Español (México)</option>
+                  <option value="es-AR">🇦🇷 Español (Argentina)</option>
+                  <option value="es-US">🇺🇸 Español (EE. UU.)</option>
+                </optgroup>
+                <optgroup label="Italiano">
+                  <option value="it-IT">🇮🇹 Italiano</option>
+                </optgroup>
+                <optgroup label="Otros">
+                  <option value="fr-FR">🇫🇷 Francés</option>
+                  <option value="de-DE">🇩🇪 Alemán</option>
+                  <option value="pt-BR">🇧🇷 Portugués (Brasil)</option>
+                  <option value="pt-PT">🇵🇹 Portugués (Portugal)</option>
+                </optgroup>
+              </select>
+              <div class="hint" id="accentHint"></div>
+            </div>
+            <div class="col">
+              <label for="voice">Voz disponible</label>
+              <select id="voice"></select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="col">
+              <label>Velocidad <span class="slider-val" id="rateVal">1.0</span></label>
+              <input type="range" id="rate" min="0.5" max="2" step="0.1" value="1">
+            </div>
+            <div class="col">
+              <label>Tono <span class="slider-val" id="pitchVal">1.0</span></label>
+              <input type="range" id="pitch" min="0" max="2" step="0.1" value="1">
+            </div>
+          </div>
+
+          <div class="buttons">
+            <button class="play" id="play">▶ Narrar</button>
+            <button class="ghost" id="pauseBtn" disabled>⏸ Pausa</button>
+            <button class="ghost" id="stop" disabled>■ Detener</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Lateral -->
+      <aside class="card side">
+        <div class="card-body">
+          <div class="side-hero"><h3>Idiomas y acentos</h3></div>
+          <div class="lang-list">
+            <div class="lang"><span class="flag">🇺🇸</span><div class="info"><b>Inglés</b><span>EE. UU., R. Unido, Australia, Sudáfrica, India</span></div></div>
+            <div class="lang"><span class="flag">🇪🇸</span><div class="info"><b>Español</b><span>España, México, Argentina, EE. UU.</span></div></div>
+            <div class="lang"><span class="flag">🇮🇹</span><div class="info"><b>Italiano</b><span>Italia</span></div></div>
+            <div class="lang"><span class="flag">🌍</span><div class="info"><b>Y más</b><span>Francés, alemán, portugués</span></div></div>
+          </div>
+          <div class="now-playing">
+            <div class="eq" id="eq"><i></i><i></i><i></i><i></i></div>
+            <span id="npText">Listo para narrar</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer>Todo el procesamiento ocurre en tu dispositivo. Las voces disponibles dependen de tu sistema operativo.</footer>
+  </div>
+
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const synth = window.speechSynthesis;
+let voices = [];
+const $ = id => document.getElementById(id);
+const txt=$('txt'), accentSel=$('accent'), accentHint=$('accentHint'), voiceSel=$('voice');
+const rate=$('rate'), pitch=$('pitch'), rateVal=$('rateVal'), pitchVal=$('pitchVal');
+const playBtn=$('play'), pauseBtn=$('pauseBtn'), stopBtn=$('stop');
+const drop=$('drop'), fileInput=$('file'), status=$('status');
+const eq=$('eq'), npText=$('npText');
+
+rate.oninput = () => rateVal.textContent = parseFloat(rate.value).toFixed(1);
+pitch.oninput = () => pitchVal.textContent = parseFloat(pitch.value).toFixed(1);
+
+/* Voces */
+function loadVoices(){ voices = synth.getVoices(); populateVoices(); }
+function populateVoices(){
+  const accent=accentSel.value, base=accent.split('-')[0];
+  voiceSel.innerHTML=''; accentHint.textContent='';
+  const exact = voices.filter(v=>v.lang.replace('_','-')===accent);
+  const sameLang = voices.filter(v=>v.lang.replace('_','-').startsWith(base));
+  const list = exact.length ? exact : sameLang;
+  if(!list.length){
+    voiceSel.innerHTML='<option>No hay voz para este idioma</option>';
+    accentHint.textContent='Tu sistema no tiene voz para este idioma. Instálala desde los ajustes del sistema.';
+    return;
+  }
+  list.forEach(v=>{const o=document.createElement('option');o.value=v.name;o.textContent=`${v.name} (${v.lang})`;voiceSel.appendChild(o);});
+  if(!exact.length) accentHint.textContent=`Sin voz exacta para ${accent}; se usará otra del mismo idioma.`;
+}
+accentSel.onchange = populateVoices;
+loadVoices();
+if(synth.onvoiceschanged!==undefined) synth.onvoiceschanged = loadVoices;
+
+/* Documentos */
+drop.onclick=()=>fileInput.click();
+drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+drop.ondragleave=()=>drop.classList.remove('over');
+drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files[0])handleFile(e.dataTransfer.files[0])};
+fileInput.onchange=e=>{if(e.target.files[0])handleFile(e.target.files[0])};
+
+async function handleFile(file){
+  const ext=file.name.split('.').pop().toLowerCase();
+  status.textContent=`Procesando "${file.name}"...`;
+  try{
+    let text='';
+    if(ext==='txt') text=await file.text();
+    else if(ext==='pdf') text=await extractPdf(file);
+    else if(ext==='docx'){const buf=await file.arrayBuffer();text=(await mammoth.extractRawText({arrayBuffer:buf})).value;}
+    else{status.textContent='Formato no soportado.';return;}
+    text=text.trim();
+    if(!text){status.textContent='No se pudo extraer texto (¿documento escaneado?).';return;}
+    txt.value=text;
+    status.textContent=`Texto extraído de "${file.name}" · ${text.length} caracteres.`;
+  }catch(err){status.textContent='Error al procesar el archivo: '+err.message;}
+}
+async function extractPdf(file){
+  const buf=await file.arrayBuffer();
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+  let full='';
+  for(let i=1;i<=pdf.numPages;i++){const p=await pdf.getPage(i);const c=await p.getTextContent();full+=c.items.map(it=>it.str).join(' ')+'\n';}
+  return full;
+}
+
+/* Narración */
+let chunks=[],idx=0,speaking=false;
+function splitText(t){
+  const parts=t.match(/[^.!?]+[.!?]+|\s*\S+\s*$/g)||[t];
+  const out=[];let cur='';
+  for(const p of parts){if((cur+p).length>220){if(cur)out.push(cur);cur=p;}else cur+=p;}
+  if(cur.trim())out.push(cur);return out;
+}
+function setPlaying(on){
+  eq.classList.toggle('on',on);
+  npText.textContent = on ? 'Narrando…' : 'Listo para narrar';
+}
+function speakChunk(){
+  if(idx>=chunks.length){resetControls();return;}
+  const u=new SpeechSynthesisUtterance(chunks[idx]);
+  const sel=voices.find(v=>v.name===voiceSel.value); if(sel)u.voice=sel;
+  u.lang=accentSel.value; u.rate=parseFloat(rate.value); u.pitch=parseFloat(pitch.value);
+  u.onend=()=>{idx++;if(speaking)speakChunk();};
+  synth.speak(u);
+}
+playBtn.onclick=()=>{
+  if(!txt.value.trim())return;
+  synth.cancel(); chunks=splitText(txt.value); idx=0; speaking=true; speakChunk();
+  playBtn.disabled=true; pauseBtn.disabled=false; stopBtn.disabled=false; pauseBtn.textContent='⏸ Pausa';
+  setPlaying(true);
+};
+pauseBtn.onclick=()=>{
+  if(synth.paused){synth.resume();pauseBtn.textContent='⏸ Pausa';setPlaying(true);}
+  else{synth.pause();pauseBtn.textContent='▶ Reanudar';setPlaying(false);npText.textContent='En pausa';}
+};
+stopBtn.onclick=()=>{speaking=false;synth.cancel();resetControls();};
+function resetControls(){
+  speaking=false; playBtn.disabled=false; pauseBtn.disabled=true; stopBtn.disabled=true;
+  pauseBtn.textContent='⏸ Pausa'; setPlaying(false);
+}
+</script>
+</body>
+</html>
